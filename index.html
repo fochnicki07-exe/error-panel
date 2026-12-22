@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ERROR Panel</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#060606">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="ERROR">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#060606;color:#f4f4f2;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+body{display:grid;place-items:center;padding:24px}
+.box{width:100%;max-width:380px;text-align:center}
+.logo{width:96px;height:96px;border-radius:22px;display:block;margin:0 auto 22px;box-shadow:0 10px 40px #7b2ff733}
+h1{font-size:13px;letter-spacing:.28em;font-weight:700;margin:0 0 4px;color:#aaa}
+.sub{font:12px/1.5 ui-monospace,Menlo,monospace;color:#666;margin:0 0 26px}
+form{display:grid;gap:12px}
+input[type=password]{width:100%;padding:14px 16px;border-radius:12px;border:1px solid #2a2a2a;background:#0e0e0e;color:#fff;font-size:16px;outline:none;text-align:center;letter-spacing:.06em}
+input[type=password]:focus{border-color:#7b2ff7;box-shadow:0 0 0 3px #7b2ff733}
+button{padding:14px;border:0;border-radius:12px;background:#7b2ff7;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+label.rm{display:flex;gap:8px;align-items:center;justify-content:center;color:#999;font-size:13px;cursor:pointer}
+.err{min-height:20px;color:#ff3b5c;font-size:13px;margin:4px 0 0}
+.ft{margin-top:28px;font:11px/1.6 ui-monospace,Menlo,monospace;color:#444}
+.blink::after{content:'_';animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+</style></head><body>
+<div class="box" id="box">
+<img class="logo" src="icon-512.png" alt="">
+<h1>ERROR // PANEL</h1><p class="sub blink" id="st">&gt; dostęp zastrzeżony</p>
+<form id="f" hidden><input type="password" id="pw" autocomplete="current-password" placeholder="Hasło" autofocus required>
+<label class="rm"><input type="checkbox" id="rm" checked> Zapamiętaj na tym urządzeniu (30 dni)</label>
+<button id="go">Otwórz panel</button><p class="err" id="er"></p></form>
+<p class="ft">Panel jest zaszyfrowany. Bez hasła nie da się go odczytać.</p>
+</div>
+<script>
+(()=>{const RK='ERROR_panel_klucz',DAYS=30,$=i=>document.getElementById(i),te=new TextEncoder(),td=new TextDecoder();
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),u64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const get=async(p,t)=>{const r=await fetch(p+'?v='+Date.now(),{cache:'no-store'}).catch(()=>null)||await caches.match(p);if(!r||!r.ok)throw Error('brak '+p);return t?r.text():r.json()};
+async function openApp(raw){const A=await get('app.json');const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const html=td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(A.iv)},k,b64(A.ct)));document.open();document.write(html);document.close()}
+async function unwrap(pw,K){const base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+ const kek=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(K.salt),iterations:K.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:b64(K.iv)},kek,b64(K.ct))}
+(async()=>{let K;try{K=await get('key.json')}catch(e){$('st').textContent='> panel nie jest jeszcze skonfigurowany';return}
+ try{const s=JSON.parse(localStorage.getItem(RK)||'null');if(s&&s.exp>Date.now()&&s.v==K.v){$('st').textContent='> odszyfrowuję…';await openApp(b64(s.k));return}}catch(e){localStorage.removeItem(RK)}
+ $('f').hidden=false;$('pw').focus();
+ $('f').onsubmit=async ev=>{ev.preventDefault();$('er').textContent='';$('go').disabled=true;$('go').textContent='Sprawdzam…';
+  try{const raw=await unwrap($('pw').value,K);if($('rm').checked)localStorage.setItem(RK,JSON.stringify({k:u64(raw),exp:Date.now()+DAYS*864e5,v:K.v}));$('st').textContent='> dostęp przyznany';await openApp(new Uint8Array(raw))}
+  catch(e){$('er').textContent=/brak/.test(e.message)?'Nie mogę pobrać panelu. Sprawdź internet.':'Złe hasło.';$('go').disabled=false;$('go').textContent='Otwórz panel';$('pw').select()}}
+})()})();
+</script></body></html>
