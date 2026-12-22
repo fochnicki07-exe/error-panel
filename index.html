@@ -35,9 +35,10 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 const get=async(p,t)=>{const r=await fetch(p+'?v='+Date.now(),{cache:'no-store'}).catch(()=>null)||await caches.match(p);if(!r||!r.ok)throw Error('brak '+p);return t?r.text():r.json()};
 async function openApp(raw){const A=await get('app.json');const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
  const html=td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(A.iv)},k,b64(A.ct)));document.open();document.write(html);document.close()}
-async function unwrap(pw,K){const base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+async function unwrap1(pw,K){const base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
  const kek=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(K.salt),iterations:K.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
  return crypto.subtle.decrypt({name:'AES-GCM',iv:b64(K.iv)},kek,b64(K.ct))}
+async function unwrap(pw,K){const L=K.slots||[K];for(const sl of L){try{return await unwrap1(pw,sl)}catch(e){}}throw Error('haslo')}
 (async()=>{let K;try{K=await get('key.json')}catch(e){$('st').textContent='> panel nie jest jeszcze skonfigurowany';return}
  try{const s=JSON.parse(localStorage.getItem(RK)||'null');if(s&&s.exp>Date.now()&&s.v==K.v){$('st').textContent='> odszyfrowuję…';await openApp(b64(s.k));return}}catch(e){localStorage.removeItem(RK)}
  $('f').hidden=false;$('pw').focus();
